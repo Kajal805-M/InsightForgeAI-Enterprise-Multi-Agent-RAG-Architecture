@@ -203,6 +203,6 @@ This project is licensed under the **MIT License** — see the [`LICENSE`](LICEN
 
 <div align="center">
 
-Made with ❤️ by [Kajal805-M](https://github.com/Kajal805-M)
+Made by [Kajal805-M](https://github.com/Kajal805-M)
 
 </div>
