@@ -115,6 +115,64 @@ export function Chat(): HTMLElement {
       
       const actions = document.createElement('div');
       actions.className = 'conversation-actions';
+
+      const renameBtn = document.createElement('button');
+      renameBtn.className = 'conversation-rename';
+      renameBtn.type = 'button';
+      renameBtn.setAttribute('aria-label', `Rename ${session.title}`);
+      renameBtn.title = 'Rename chat';
+      renameBtn.innerHTML = '<i data-lucide="pencil" class="h-4 w-4"></i>';
+      renameBtn.onclick = (e) => {
+        e.stopPropagation();
+        const editor = document.createElement('input');
+        editor.className = 'conversation-title-editor';
+        editor.type = 'text';
+        editor.maxLength = 100;
+        editor.value = session.title;
+        editor.setAttribute('aria-label', 'Chat name');
+        titleSpan.replaceWith(editor);
+        renameBtn.hidden = true;
+        editor.focus();
+        editor.select();
+
+        let saving = false;
+        const save = async () => {
+          if (saving) return;
+          const title = editor.value.trim();
+          if (!title) {
+            editor.setCustomValidity('Enter a chat name.');
+            editor.reportValidity();
+            return;
+          }
+          if (title === session.title) {
+            renderHistoryList();
+            return;
+          }
+          saving = true;
+          editor.disabled = true;
+          try {
+            const updated = await api.renameChatSession(session.session_id, title);
+            session.title = updated.title;
+            if (currentSessionId === session.session_id) updateActiveChatTitle(updated.title);
+            renderHistoryList();
+          } catch {
+            saving = false;
+            editor.disabled = false;
+            editor.focus();
+          }
+        };
+        editor.addEventListener('input', () => editor.setCustomValidity(''));
+        editor.addEventListener('click', event => event.stopPropagation());
+        editor.addEventListener('keydown', event => {
+          event.stopPropagation();
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            void save();
+          } else if (event.key === 'Escape') {
+            renderHistoryList();
+          }
+        });
+      };
       
       const delBtn = document.createElement('button');
       delBtn.className = 'conversation-delete';
@@ -134,6 +192,7 @@ export function Chat(): HTMLElement {
         }
       };
       
+      actions.appendChild(renameBtn);
       actions.appendChild(delBtn);
       item.appendChild(titleSpan);
       item.appendChild(actions);

@@ -70,6 +70,10 @@ export const api = {
     const { data } = await apiClient.post('/chat/');
     return data;
   },
+  renameChatSession: async (sessionId: number, title: string): Promise<ChatSession> => {
+    const { data } = await apiClient.patch(`/chat/sessions/${sessionId}`, { title });
+    return data;
+  },
   deleteChatSession: async (sessionId: number): Promise<{status: string}> => {
     const { data } = await apiClient.delete(`/chat/sessions/${sessionId}`);
     return data;

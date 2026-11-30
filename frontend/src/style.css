@@ -213,9 +213,15 @@
 .conversation-item:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
 .conversation-item.is-active { color: hsl(var(--primary)); background: hsl(var(--primary) / .09); font-weight: 700; }
 .conversation-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.conversation-title { flex: 1; min-width: 0; }
+.conversation-actions { display: flex; align-items: center; gap: 2px; }
 .conversation-item button { flex: none; opacity: 0; padding: 4px; border-radius: 6px; }
-.conversation-item:hover button, .conversation-item:focus-within button { opacity: 1; }
+.conversation-item:hover button, .conversation-item:focus-within button, .conversation-item.is-active button { opacity: 1; }
 .conversation-item button:hover { color: #c33953; background: #ffeaed; }
+.conversation-item .conversation-rename:hover { color: hsl(var(--primary)); background: hsl(var(--primary) / .12); }
+.conversation-item .conversation-rename[hidden] { display: none; }
+.conversation-title-editor { min-width: 0; width: 100%; padding: 4px 6px; border: 1px solid hsl(var(--primary)); border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: 13px; outline: none; }
+.conversation-title-editor:focus { box-shadow: 0 0 0 2px hsl(var(--primary) / .18); }
 .chat-panel { display: flex; flex-direction: column; overflow: hidden; }
 .chat-panel-header { flex: none; min-height: 66px; padding: 13px 22px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid hsl(var(--border)); }
 .chat-panel-header h3 { font-size: 13px; font-weight: 800; }
