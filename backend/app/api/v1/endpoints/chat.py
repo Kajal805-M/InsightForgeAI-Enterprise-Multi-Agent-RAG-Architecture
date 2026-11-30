@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
@@ -11,6 +11,9 @@ router = APIRouter()
 
 class ChatRequest(BaseModel):
     query: str
+
+class RenameSessionRequest(BaseModel):
+    title: str
 
 @router.post("/")
 def create_session(db: Session = Depends(get_db)):
@@ -26,6 +29,18 @@ def get_sessions(db: Session = Depends(get_db)):
     """Retrieve all chat sessions."""
     sessions = db.query(ChatSession).order_by(ChatSession.created_at.desc()).all()
     return [{"session_id": s.id, "title": s.title, "created_at": s.created_at} for s in sessions]
+
+@router.patch("/sessions/{session_id}")
+def rename_session(session_id: int, request: RenameSessionRequest, db: Session = Depends(get_db)):
+    title = request.title.strip()
+    if not title or len(title) > 100:
+        raise HTTPException(status_code=422, detail="Chat name must be between 1 and 100 characters.")
+    session = db.query(ChatSession).filter(ChatSession.id == session_id).first()
+    if session is None:
+        raise HTTPException(status_code=404, detail="Chat session not found.")
+    session.title = title
+    db.commit()
+    return {"session_id": session.id, "title": session.title, "created_at": session.created_at}
 
 @router.delete("/sessions/{session_id}")
 def delete_session(session_id: int, db: Session = Depends(get_db)):
