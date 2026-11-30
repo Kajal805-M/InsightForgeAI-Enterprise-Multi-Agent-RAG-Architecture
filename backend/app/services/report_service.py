@@ -2,6 +2,7 @@ import os
 import uuid
 import json
 import logging
+import html
 import markdown
 from xhtml2pdf import pisa
 from typing import Dict, Any
@@ -9,10 +10,11 @@ from langchain_core.messages import SystemMessage
 from app.services import analytics_service, rag_service, chat_service
 from app.db.models import Document
 from app.core.exceptions import AppException
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-REPORT_DIR = "uploads/reports"
+REPORT_DIR = os.path.join(settings.UPLOAD_DIR, "reports")
 os.makedirs(REPORT_DIR, exist_ok=True)
 
 def _convert_html_to_pdf(html_content: str, output_path: str) -> bool:
@@ -30,12 +32,14 @@ def generate_business_report(document: Document) -> Dict[str, str]:
         stats = analytics_service.analyze_dataset(document.file_path, document.file_type)
         
         # 2. RAG Search for context 
-        rag_context = rag_service.search_context(query=f"business insights context for {document.filename}", limit=3)
+        try:
+            rag_context = rag_service.search_context(query=f"business insights context for {document.filename}", limit=3)
+        except Exception as exc:
+            logger.warning("Report context search unavailable: %s", exc)
+            rag_context = []
         context_str = "\\n".join([f"- {c['metadata'].get('filename')}: {c['content'][:200]}..." for c in rag_context])
         
         # 3. LLM Synthesis
-        llm = chat_service.get_llm()
-        
         prompt = f"""You are a Chief Data Officer. Write a comprehensive Business Report for the dataset: '{document.filename}'.
         
 Structure the report EXACTLY with these sections (use Markdown):
@@ -55,8 +59,27 @@ Use the following retrieved context for References/Background:
 
 Ensure the tone is professional, analytical, and actionable. Do not include raw JSON in the report."""
 
-        response = llm.invoke([SystemMessage(content=prompt)])
-        markdown_report = response.content
+        try:
+            llm = chat_service.get_llm()
+            response = llm.invoke([SystemMessage(content=prompt)])
+            markdown_report = response.content
+        except Exception as exc:
+            logger.warning("Gemini report synthesis unavailable: %s", exc)
+            safe_name = html.escape(document.filename)
+            missing = stats.get("missing_values", {})
+            missing_total = sum(missing.values())
+            markdown_report = (
+                "# Executive Summary\n"
+                f"The dataset **{safe_name}** contains {stats['total_rows']} rows and {stats['total_columns']} columns. "
+                "Gemini synthesis is temporarily unavailable; this report contains computed statistics only.\n\n"
+                "# Data Quality & Statistics\n"
+                f"- Missing cells: {missing_total}\n"
+                f"- Numeric summary: `{json.dumps(stats.get('summary_statistics', {}), default=str)[:1500]}`\n\n"
+                "# Business Recommendations\n"
+                "- Review missing values and the numerical trends before making decisions.\n\n"
+                "# References\n"
+                f"- Uploaded dataset: {safe_name}\n"
+            )
         
         # 4. Save Markdown
         report_id = str(uuid.uuid4())
@@ -91,7 +114,7 @@ Ensure the tone is professional, analytical, and actionable. Do not include raw 
         
         success = _convert_html_to_pdf(html_content, pdf_path)
         if not success:
-            logger.warning("PDF conversion completed with minor warnings (often CSS compatibility).")
+            raise AppException(message="PDF conversion failed", status_code=500)
 
         return {
             "report_id": report_id,

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime
+from sqlalchemy import Column, Integer, String, DateTime, Text
 from datetime import datetime
 from .database import Base
 
@@ -11,6 +11,7 @@ class Document(Base):
     file_size_bytes = Column(Integer)
     file_hash = Column(String, unique=True, index=True)
     status = Column(String, default="Uploaded")
+    error_message = Column(Text, nullable=True)
     file_path = Column(String)
     created_at = Column(DateTime, default=datetime.utcnow)
 

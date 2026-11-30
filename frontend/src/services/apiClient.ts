@@ -14,8 +14,18 @@ export interface ChatMessage {
   timestamp: string;
 }
 
+const configuredApiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+export const apiBaseUrl = configuredApiUrl
+  ? configuredApiUrl.endsWith('/api/v1') ? configuredApiUrl : `${configuredApiUrl}/api/v1`
+  : '/api/v1';
+
+export function apiFileUrl(path: string): string {
+  const apiOrigin = new URL(apiBaseUrl, window.location.origin).origin;
+  return new URL(path, apiOrigin).toString();
+}
+
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1',
+  baseURL: apiBaseUrl,
   headers: {
     'Content-Type': 'application/json'
   }
@@ -44,6 +54,10 @@ export const api = {
         'Content-Type': 'multipart/form-data'
       }
     });
+    return data;
+  },
+  retryDocument: async (documentId: number) => {
+    const { data } = await apiClient.post(`/documents/${documentId}/retry`);
     return data;
   },
   

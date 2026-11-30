@@ -9,10 +9,12 @@ services:
       - "8000:8000"
     environment:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - CORS_ORIGINS=http://localhost:5173,http://localhost,http://localhost:80
+      - CHROMA_DB_DIR=/app/data/chroma_data
+      - DATABASE_URL=sqlite:////app/data/enterprise_rag.db
+      - UPLOAD_DIR=/app/data/uploads
     volumes:
-      - ./backend/uploads:/app/uploads
-      - ./backend/chroma_db:/app/chroma_db
+      - rag_data:/app/data
+      - ./backend/uploads:/app/data/uploads
     restart: unless-stopped
 
   frontend:
@@ -24,3 +26,6 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+
+volumes:
+  rag_data:

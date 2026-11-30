@@ -1,33 +1,22 @@
 services:
-  # Backend API (Python FastAPI)
   - type: web
     name: enterprise-rag-backend
     env: docker
-    dockerContext: ./backend
-    dockerfilePath: ./backend/Dockerfile
-    plan: free
+    dockerContext: .
+    dockerfilePath: ./Dockerfile.render
+    plan: starter
     region: ohio
+    healthCheckPath: /api/v1/health/ready
     envVars:
       - key: GEMINI_API_KEY
-        sync: false # User must provide this in the Render Dashboard
-      - key: CORS_ORIGINS
-        value: "*" # Adjust for strict production security
+        sync: false
+      - key: CHROMA_DB_DIR
+        value: /app/data/chroma_data
+      - key: DATABASE_URL
+        value: sqlite:////app/data/enterprise_rag.db
+      - key: UPLOAD_DIR
+        value: /app/data/uploads
     disk:
       name: data-storage
-      mountPath: /app/uploads
+      mountPath: /app/data
       sizeGB: 1
-  
-  # Frontend UI (Nginx + Vite)
-  - type: web
-    name: enterprise-rag-frontend
-    env: docker
-    dockerContext: ./frontend
-    dockerfilePath: ./frontend/Dockerfile
-    plan: free
-    region: ohio
-    envVars:
-      - key: VITE_API_URL
-        fromService:
-          type: web
-          name: enterprise-rag-backend
-          envVarKey: RENDER_EXTERNAL_URL

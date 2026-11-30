@@ -1,5 +1,6 @@
+﻿import { renderIcons } from '../utils/icons';
 import { DashboardLayout } from '../layouts/DashboardLayout';
-import { api } from '../services/apiClient';
+import { api, apiFileUrl } from '../services/apiClient';
 import { Spinner } from '../components/Spinner';
 import { Button } from '../components/Button';
 import { marked } from 'marked';
@@ -7,31 +8,36 @@ import DOMPurify from 'dompurify';
 
 export function Reports(): HTMLElement {
   const container = document.createElement('div');
+  container.className = 'data-page';
   
   // Header
   const header = document.createElement('div');
-  header.className = 'mb-8';
+  header.className = 'page-heading';
   header.innerHTML = `
-    <h1 class="text-3xl font-bold tracking-tight">Report Generator</h1>
-    <p class="text-[hsl(var(--muted-foreground))] mt-1">Automatically synthesize Executive Summaries, Recommendations, and References into downloadable PDF reports.</p>
+    <span class="eyebrow"><i data-lucide="file-chart-column-increasing" aria-hidden="true"></i> REPORT STUDIO</span>
+    <h1>Report generator</h1>
+    <p>Turn dataset statistics into a clear, shareable business report.</p>
   `;
   container.appendChild(header);
 
   // Selector
   const formContainer = document.createElement('div');
-  formContainer.className = 'mb-8 max-w-xl p-6 bg-[hsl(var(--card))] border rounded-xl shadow-sm';
+  formContainer.className = 'surface-card control-card';
   formContainer.innerHTML = `
-    <label class="block text-sm font-semibold mb-2">Select Analyzed Dataset</label>
-    <select id="dataset-select" class="w-full rounded-md border bg-[hsl(var(--background))] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] mb-4">
+    <label for="dataset-select">Choose a dataset</label>
+    <select id="dataset-select">
       <option value="">Loading datasets...</option>
     </select>
+    <p class="section-caption mt-2">A PDF and Markdown version will be available when generation finishes.</p>
   `;
   
-  const generateBtn = Button({ text: '<i data-lucide="file-text" class="h-4 w-4 mr-2"></i> Generate Executive Report', id: 'gen-btn' });
+  const generateBtn = Button({ text: '<i data-lucide="file-text" class="h-4 w-4 mr-2"></i> Generate Executive Report' });
+  generateBtn.id = 'gen-btn';
   formContainer.appendChild(generateBtn);
   container.appendChild(formContainer);
 
   const previewContainer = document.createElement('div');
+  previewContainer.className = 'result-panel';
   container.appendChild(previewContainer);
 
   const loadDatasets = async () => {
@@ -71,9 +77,6 @@ export function Reports(): HTMLElement {
       (generateBtn as HTMLButtonElement).disabled = true;
       const data = await api.generateReport(parseInt(docId));
       
-      // Ensure API points correctly for downloads
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      
       previewContainer.innerHTML = `
         <div class="flex flex-col lg:flex-row gap-8">
           <div class="flex-1 bg-white dark:bg-[hsl(var(--card))] border rounded-xl shadow-lg overflow-hidden">
@@ -89,10 +92,10 @@ export function Reports(): HTMLElement {
           <div class="w-full lg:w-72 shrink-0">
             <div class="sticky top-8 bg-[hsl(var(--card))] border rounded-xl p-6 shadow-sm">
               <h3 class="font-bold mb-4">Export Options</h3>
-              <a href="${API_URL}${data.pdf_url}" target="_blank" class="flex w-full items-center justify-center gap-2 rounded-md bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] px-4 py-3 text-sm font-medium hover:opacity-90 mb-3 shadow-sm transition-opacity">
+              <a href="${apiFileUrl(data.pdf_url)}" target="_blank" class="flex w-full items-center justify-center gap-2 rounded-md bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] px-4 py-3 text-sm font-medium hover:opacity-90 mb-3 shadow-sm transition-opacity">
                 <i data-lucide="download"></i> Download PDF
               </a>
-              <a href="${API_URL}${data.md_url}" target="_blank" class="flex w-full items-center justify-center gap-2 rounded-md bg-[hsl(var(--secondary))] text-[hsl(var(--secondary-foreground))] px-4 py-3 text-sm font-medium hover:bg-[hsl(var(--secondary))]/80 border shadow-sm transition-colors">
+              <a href="${apiFileUrl(data.md_url)}" target="_blank" class="flex w-full items-center justify-center gap-2 rounded-md bg-[hsl(var(--secondary))] text-[hsl(var(--secondary-foreground))] px-4 py-3 text-sm font-medium hover:bg-[hsl(var(--secondary))]/80 border shadow-sm transition-colors">
                 <i data-lucide="code"></i> Download Markdown
               </a>
               
@@ -104,7 +107,7 @@ export function Reports(): HTMLElement {
           </div>
         </div>
       `;
-      import('lucide').then(({ createIcons, icons }) => createIcons({ icons }));
+      renderIcons()
     } catch (e) {
       previewContainer.innerHTML = `
         <div class="p-6 bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 rounded-xl flex items-center gap-3">
@@ -114,7 +117,7 @@ export function Reports(): HTMLElement {
             <p class="text-sm">Ensure the backend is running and you have a valid Gemini API key set.</p>
           </div>
         </div>`;
-      import('lucide').then(({ createIcons, icons }) => createIcons({ icons }));
+      renderIcons()
     } finally {
       (generateBtn as HTMLButtonElement).disabled = false;
     }

@@ -11,5 +11,3 @@ class AgentState(TypedDict):
     context: List[Dict[str, Any]]
     analysis: str
     report: str
-    feedback: str
-    revision_count: int

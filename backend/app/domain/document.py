@@ -7,6 +7,7 @@ class DocumentResponse(BaseModel):
     file_type: str
     file_size_bytes: int
     status: str
+    error_message: str | None = None
     created_at: datetime
 
     class Config:

@@ -1,40 +1,46 @@
+﻿import { renderIcons } from '../utils/icons';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { api } from '../services/apiClient';
 import { Spinner } from '../components/Spinner';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import Chart from 'chart.js/auto';
+import { escapeHtml } from '../utils/escapeHtml';
 
 export function Analytics(): HTMLElement {
   const container = document.createElement('div');
+  container.className = 'data-page';
   
   // Header
   const header = document.createElement('div');
-  header.className = 'mb-8';
+  header.className = 'page-heading';
   header.innerHTML = `
-    <h1 class="text-3xl font-bold tracking-tight">Business Analytics</h1>
-    <p class="text-[hsl(var(--muted-foreground))] mt-1">Select an uploaded dataset to automatically generate statistics, charts, and AI insights.</p>
+    <span class="eyebrow"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i> DATA INTELLIGENCE</span>
+    <h1>Business analytics</h1>
+    <p>Explore trends, data quality, and useful insights from your datasets.</p>
   `;
   container.appendChild(header);
 
   // Selector
   const selectorContainer = document.createElement('div');
-  selectorContainer.className = 'mb-8 max-w-md';
+  selectorContainer.className = 'surface-card control-card';
   selectorContainer.innerHTML = `
-    <label class="block text-sm font-medium mb-2">Select Dataset (CSV/XLSX)</label>
-    <select id="dataset-select" class="w-full rounded-md border bg-[hsl(var(--background))] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] shadow-sm transition-shadow">
+    <label for="dataset-select">Choose a dataset</label>
+    <select id="dataset-select">
       <option value="">Loading datasets...</option>
     </select>
+    <p class="section-caption mt-2">Supports CSV and XLSX files that have finished processing.</p>
   `;
   container.appendChild(selectorContainer);
 
   const resultsContainer = document.createElement('div');
   resultsContainer.id = 'analytics-results';
+  resultsContainer.className = 'result-panel';
   container.appendChild(resultsContainer);
 
   // Keep track of Chart instances to prevent canvas re-render bugs
-  let trendChartInstance: Chart | null = null;
-  let missingChartInstance: Chart | null = null;
+  let trendChartInstance: Chart<'line'> | null = null;
+  let missingChartInstance: Chart<'bar'> | null = null;
 
   const loadDatasets = async () => {
     const select = container.querySelector('#dataset-select') as HTMLSelectElement;
@@ -113,7 +119,7 @@ export function Analytics(): HTMLElement {
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-8 mb-8">
           <div class="rounded-xl border bg-[hsl(var(--card))] shadow-sm p-6">
             <h3 class="text-lg font-bold mb-4 tracking-tight text-[hsl(var(--foreground))]">
-              Trend Analysis ${data.trend?.metric_name ? '<span class="text-sm font-normal text-[hsl(var(--muted-foreground))]">(' + data.trend.metric_name + ' over time)</span>' : ''}
+              Trend Analysis ${data.trend?.metric_name ? '<span class="text-sm font-normal text-[hsl(var(--muted-foreground))]">(' + escapeHtml(data.trend.metric_name) + ' over time)</span>' : ''}
             </h3>
             ${data.trend?.labels?.length > 0 
               ? '<div class="relative w-full h-72"><canvas id="trend-chart"></canvas></div>' 
@@ -129,7 +135,7 @@ export function Analytics(): HTMLElement {
       resultsContainer.innerHTML = html;
       
       // Initialize icons for the newly injected HTML
-      import('lucide').then(({ createIcons, icons }) => createIcons({ icons }));
+      renderIcons()
 
       // Clean up previous chart instances if they exist
       if (trendChartInstance) trendChartInstance.destroy();
@@ -170,7 +176,7 @@ export function Analytics(): HTMLElement {
 
       const missingCtx = document.getElementById('missing-chart') as HTMLCanvasElement;
       const missingLabels = Object.keys(data.missing_values);
-      const missingData = Object.values(data.missing_values);
+      const missingData = Object.values(data.missing_values) as number[];
       
       missingChartInstance = new Chart(missingCtx, {
         type: 'bar',
@@ -203,7 +209,7 @@ export function Analytics(): HTMLElement {
             <p class="text-sm">Failed to generate analytics. Ensure the backend is running and you uploaded a valid CSV/Excel file.</p>
           </div>
         </div>`;
-      import('lucide').then(({ createIcons, icons }) => createIcons({ icons }));
+      renderIcons()
     }
   };
 

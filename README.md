@@ -4,13 +4,12 @@
 
 ### Enterprise Multi-Agent RAG Architecture
 
-**A production-ready Business Intelligence platform that lets you upload your data and *talk* to it —
-powered by a Multi-Agent system, Gemini 1.5 Pro, and ChromaDB.**
+**A document and dataset workspace with AI chat, analytics, and reports, powered by Gemini and ChromaDB.**
 
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-1C3C3C?style=for-the-badge)](https://www.langchain.com/langgraph)
-[![Gemini](https://img.shields.io/badge/Gemini_1.5_Pro-AI_Engine-8E75B2?style=for-the-badge&logo=google-gemini&logoColor=white)](https://ai.google.dev/)
+[![Gemini](https://img.shields.io/badge/Gemini-AI_Engine-8E75B2?style=for-the-badge&logo=google-gemini&logoColor=white)](https://ai.google.dev/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
@@ -22,38 +21,37 @@ powered by a Multi-Agent system, Gemini 1.5 Pro, and ChromaDB.**
 
 ## ✨ Overview
 
-**InsightForge AI** is a highly-scalable, enterprise-grade RAG (Retrieval-Augmented Generation) platform built with **Python, FastAPI, LangGraph, and Vanilla JS**. Upload your own datasets — CSV, TXT, or PDF — and chat with them in real time through a coordinated team of AI agents, each specialized in a distinct part of the reasoning pipeline.
+**InsightForge AI** is a RAG (Retrieval-Augmented Generation) platform built with **Python, FastAPI, LangGraph, and Vanilla JS**. Upload PDF, DOCX, TXT, CSV, or XLSX files, then ask questions, inspect datasets, and create reports.
 
-It's wrapped in a premium **glassmorphism UI**, backed by vector search, and ships with everything needed to go from `git clone` to a live cloud deployment in minutes.
+It has a responsive workspace UI, vector search, and Docker configurations for local and Render deployment.
 
 ## 🌐 Live Demo
 
-> 🔗 **[https://insightforgeai-enterprise-multi-agent-7vhk.onrender.com]** 
+> 🔗 [InsightForge AI on Render](https://insightforgeai-enterprise-multi-agent-7vhk.onrender.com)
 >
-> Once deployed via the included Render Blueprint (see [Deployment Guide](#️-deployment-guide-rendercom)), replace this placeholder with your public URL so visitors can try it instantly.
+> See the [deployment guide](#️-deployment-guide-rendercom) for setup and checks.
 
 ## 🌟 Key Features
 
 | | |
 |---|---|
-| 🤖 **Multi-Agent Reasoning** | Planner, Retriever, Analysis, Report, and Critic agents collaborate via a LangGraph state machine |
+| 🤖 **AI Chat** | Retrieves document passages and streams Gemini answers, with a source-based fallback |
 | 📄 **Document Ingestion** | Upload and vectorize CSV, TXT, and PDF files in the background |
 | 🔍 **Vector Search** | Fast, relevant context retrieval powered by ChromaDB |
 | 💬 **Real-Time Chat** | Server-Sent Events (SSE) streaming for responsive, live AI conversations |
 | 📊 **Executive Reports** | One-click PDF report generation synthesized from your data |
-| 🎨 **Premium UI** | Lightweight, fast glassmorphism interface built with Vanilla JS + Vite |
+| 🎨 **Responsive UI** | Dashboard, documents, chat, analytics, and reports built with Vanilla JS + Vite |
 | 🐳 **Docker-Native** | Fully containerized backend + frontend, ready for local or cloud deployment |
-| ☁️ **1-Click Cloud Deploy** | Built-in `render.yaml` Blueprint for instant Render.com deployment |
+| ☁️ **Render Blueprint** | Built-in `render.yaml` for one-service deployment |
 
 ## 🏗 Architecture
 
-InsightForge AI follows a robust **microservice-oriented architecture**, cleanly separating a FastAPI backend from an ultra-lightweight Vanilla JS frontend.
+On Render, FastAPI serves the Vite frontend and API from one origin. Docker Compose runs them as separate containers for local development.
 
 ```mermaid
 graph TD
-    User([User]) -->|HTTP/SSE| NGINX[Frontend NGINX Proxy]
-    NGINX -->|Static Files| SPA[Vite Vanilla JS SPA]
-    NGINX -->|API Requests| FastAPI[FastAPI Backend]
+    User([User]) -->|HTTP/SSE| FastAPI[FastAPI Backend]
+    FastAPI -->|Static Files| SPA[Vite Vanilla JS SPA]
 
     SPA -->|Render UI| Dashboard
     SPA -->|SSE Stream| ChatUI
@@ -62,27 +60,17 @@ graph TD
     FastAPI -->|Vectorize| Chroma[(ChromaDB Vector Store)]
     FastAPI -->|Analytics| Pandas[Pandas Engine]
 
-    FastAPI --> LangGraph[LangGraph State Machine]
-
-    LangGraph -->|Analyze| PlannerAgent
-    LangGraph -->|Search Context| RetrieverAgent
-    LangGraph -->|Crunch Data| AnalysisAgent
-    LangGraph -->|Format| ReportAgent
-    LangGraph -->|Reflect| CriticAgent
-
-    RetrieverAgent --> Chroma
-    ReportAgent -->|Generate PDF| xhtml2pdf
-
-    LangGraph <-->|API| Gemini[Google Gemini 1.5 Pro API]
+    FastAPI -->|Generate PDF| xhtml2pdf
+    FastAPI <-->|API| Gemini[Google Gemini API]
 ```
 
-### 🧠 The Agent Pipeline
-
-1. **Planner Agent** — breaks down the user's query into an actionable plan
-2. **Retriever Agent** — searches ChromaDB for the most relevant document context
-3. **Analysis Agent** — crunches numbers and extracts insights via Pandas
-4. **Report Agent** — formats findings, optionally generating a PDF report
-5. **Critic Agent** — reflects on the output for accuracy and quality before responding
+Chat retrieves document passages and makes one Gemini answer request. Planning
+and report formatting run locally, and the request has a fixed time limit.
+It uses `gemini-embedding-001` for a separate Chroma collection and reindexes
+saved documents on startup. If Gemini generation is temporarily unavailable,
+chat returns clearly labeled source passages instead of leaving the spinner open.
+Analytics still shows computed statistics, and reports can produce a labeled
+statistics-based PDF when Gemini synthesis is unavailable.
 
 ## 🛠 Tech Stack
 
@@ -93,7 +81,7 @@ graph TD
 | Python | ![Python](https://img.shields.io/badge/-Python-3776AB?style=flat-square&logo=python&logoColor=white) |
 | FastAPI | ![FastAPI](https://img.shields.io/badge/-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) |
 | LangGraph | ![LangGraph](https://img.shields.io/badge/-LangGraph-1C3C3C?style=flat-square) |
-| Gemini 1.5 Pro | ![Gemini](https://img.shields.io/badge/-Gemini_1.5_Pro-8E75B2?style=flat-square&logo=google-gemini&logoColor=white) |
+| Gemini | ![Gemini](https://img.shields.io/badge/-Gemini-8E75B2?style=flat-square&logo=google-gemini&logoColor=white) |
 | ChromaDB | ![ChromaDB](https://img.shields.io/badge/-ChromaDB-FF6F00?style=flat-square) |
 | SQLite | ![SQLite](https://img.shields.io/badge/-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white) |
 | Vite | ![Vite](https://img.shields.io/badge/-Vite-646CFF?style=flat-square&logo=vite&logoColor=white) |
@@ -126,8 +114,10 @@ enterprise-rag-platform/
 │   ├── Dockerfile
 │   └── nginx.conf
 ├── docker-compose.yml
+├── Dockerfile.render
+├── docs/operations.md
 ├── render.yaml
-└── .env.example
+└── .gitignore
 ```
 
 ## 📖 API Documentation
@@ -158,11 +148,10 @@ cd InsightForgeAI-Enterprise-Multi-Agent-RAG-Architecture
 
 ### 2. Configure environment
 
-Copy the example config and add your Gemini API key.
+Create a root `.env` file and add your Gemini API key.
 
 ```bash
-cp .env.example .env
-# Edit .env and insert GEMINI_API_KEY
+GEMINI_API_KEY=your-key
 ```
 
 ### 3. Run with Docker Compose (recommended)
@@ -171,7 +160,10 @@ cp .env.example .env
 docker compose up --build
 ```
 
-The platform will be available at **`http://localhost`** 🎉
+The platform will be available at **`http://localhost`**. Docker Compose keeps
+uploads in `backend/uploads` and stores SQLite metadata and Chroma embeddings
+in the `rag_data` volume. Existing local development data is not copied into
+that volume automatically.
 
 ## ☁️ Deployment Guide (Render.com)
 
@@ -179,9 +171,13 @@ This repository ships with a `render.yaml` Blueprint for 1-click cloud deploymen
 
 1. Push the repo to GitHub.
 2. Log into [Render](https://render.com) and create a **New Blueprint Instance**.
-3. Select your repository — Render automatically provisions two web services (FastAPI backend + NGINX frontend).
-4. Add your `GEMINI_API_KEY` in the Render Environment Variables dashboard.
-5. Deploy, then update the [Live Demo](#-live-demo) link above with your public URL 🚀
+3. Select your repository. Render provisions one web service that serves the UI and API from the same origin.
+4. Add your `GEMINI_API_KEY` to the Render Environment Variables dashboard.
+5. Deploy and check the app URL and readiness endpoint using [operations.md](docs/operations.md).
+
+The backend Blueprint uses Render's paid Starter plan because persistent disks are
+not available on the Free plan. Its disk at `/app/data` holds uploads, SQLite
+metadata, and Chroma embeddings. See [operations.md](docs/operations.md) for deployment checks, backups, and recovery.
 
 ## 🔮 Future Roadmap
 

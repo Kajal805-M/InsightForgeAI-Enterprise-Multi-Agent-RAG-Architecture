@@ -1,106 +1,97 @@
+import { renderIcons } from '../utils/icons';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { Dropzone } from '../components/Dropzone';
 import { api } from '../services/apiClient';
 import { Toast } from '../components/Toast';
 import { Spinner } from '../components/Spinner';
+import { escapeHtml } from '../utils/escapeHtml';
 
 export function Documents(): HTMLElement {
-  const container = document.createElement('div');
-  
-  // Header
-  const header = document.createElement('div');
-  header.className = 'mb-8';
-  header.innerHTML = `
-    <h1 class="text-3xl font-bold tracking-tight">Documents</h1>
-    <p class="text-[hsl(var(--muted-foreground))] mt-1">Upload and manage enterprise documents for the RAG pipeline.</p>
-  `;
-  container.appendChild(header);
-
-  // Upload Section
-  const uploadSection = document.createElement('div');
-  uploadSection.className = 'mb-8 max-w-2xl';
-  
-  const handleUpload = async (file: File) => {
-    Toast(`Uploading ${file.name}...`, 'info');
-    try {
-      await api.uploadDocument(file);
-      Toast(`${file.name} uploaded successfully!`, 'success');
-      loadDocuments(); // Refresh list
-    } catch (e) {
-      // Error handled globally by apiClient interceptor
-    }
-  };
-
-  uploadSection.appendChild(Dropzone({ onFileSelect: handleUpload }));
-  container.appendChild(uploadSection);
-
-  // List Section
-  const listSection = document.createElement('div');
-  listSection.innerHTML = `<h2 class="text-xl font-semibold mb-4 tracking-tight">Uploaded Documents</h2>`;
-  
-  const tableContainer = document.createElement('div');
-  tableContainer.className = 'rounded-md border bg-[hsl(var(--background))] overflow-hidden';
-  tableContainer.innerHTML = `
-    <div class="flex justify-center p-8" id="docs-spinner-container">
+  const page = document.createElement('div');
+  page.className = 'document-page';
+  page.innerHTML = `
+    <div class="page-heading">
+      <span class="eyebrow"><i data-lucide="files" aria-hidden="true"></i> KNOWLEDGE BASE</span>
+      <h1>Your documents</h1>
+      <p>Upload files to make them searchable and available in AI Chat.</p>
     </div>
   `;
-  
-  listSection.appendChild(tableContainer);
-  container.appendChild(listSection);
 
-  // Data Fetching Logic
+  const uploadPanel = document.createElement('section');
+  uploadPanel.className = 'surface-card upload-panel';
+  uploadPanel.innerHTML = '<div class="upload-panel-head"><h2>Add a document</h2><p>Files are processed in the background. Their status updates below.</p></div>';
+  page.appendChild(uploadPanel);
+
+  const listHeader = document.createElement('div');
+  listHeader.className = 'list-panel-head';
+  listHeader.innerHTML = '<h2>Uploaded files <span id="document-count"></span></h2><p>Your current knowledge sources</p>';
+  page.appendChild(listHeader);
+
+  const table = document.createElement('div');
+  table.className = 'surface-card document-table-card';
+  table.innerHTML = '<div class="p-10 flex justify-center"></div>';
+  table.firstElementChild?.appendChild(Spinner('h-6 w-6 text-[hsl(var(--primary))]'));
+  page.appendChild(table);
+
+  let refreshTimer: number | undefined;
   const loadDocuments = async () => {
-    const spinnerContainer = tableContainer.querySelector('#docs-spinner-container');
-    if (spinnerContainer) {
-      spinnerContainer.appendChild(Spinner('h-8 w-8 text-[hsl(var(--primary))]'));
-    }
-
+    window.clearTimeout(refreshTimer);
     try {
       const docs = await api.getDocuments();
+      const count = page.querySelector('#document-count');
+      if (count) count.textContent = `(${docs.length})`;
       if (docs.length === 0) {
-        tableContainer.innerHTML = `<div class="p-8 text-center text-[hsl(var(--muted-foreground))]">No documents uploaded yet.</div>`;
+        table.innerHTML = '<div class="empty-feed" style="padding:52px 20px">No documents yet. Upload your first file above.</div>';
         return;
       }
-
-      let html = `
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left">
-            <thead class="text-xs uppercase bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] border-b">
-              <tr>
-                <th class="px-6 py-4 font-medium">Filename</th>
-                <th class="px-6 py-4 font-medium">Type</th>
-                <th class="px-6 py-4 font-medium">Size (Bytes)</th>
-                <th class="px-6 py-4 font-medium">Status</th>
-                <th class="px-6 py-4 font-medium">Uploaded At</th>
-              </tr>
-            </thead>
-            <tbody>
-      `;
-      
-      for (const doc of docs) {
-        html += `
-          <tr class="border-b last:border-0 hover:bg-[hsl(var(--muted))]/50 transition-colors">
-            <td class="px-6 py-4 font-medium">${doc.filename}</td>
-            <td class="px-6 py-4">
-              <span class="px-2 py-1 bg-[hsl(var(--primary))]/10 text-[hsl(var(--primary))] rounded-md text-xs font-semibold">${doc.file_type}</span>
-            </td>
-            <td class="px-6 py-4 text-[hsl(var(--muted-foreground))]">${doc.file_size_bytes.toLocaleString()}</td>
-            <td class="px-6 py-4">
-              <span class="px-2.5 py-1 bg-green-500/15 text-green-700 dark:text-green-400 rounded-full text-xs font-medium border border-green-500/20">${doc.status}</span>
-            </td>
-            <td class="px-6 py-4 text-[hsl(var(--muted-foreground))]">${new Date(doc.created_at).toLocaleString()}</td>
-          </tr>
-        `;
+      table.innerHTML = `
+        <div class="overflow-x-auto"><table>
+          <thead><tr><th>File</th><th>Type</th><th>Size</th><th>Status</th><th>Uploaded</th></tr></thead>
+          <tbody>${docs.map((doc: any) => `
+            <tr>
+              <td><span class="file-name-cell"><span class="file-type-icon"><i data-lucide="file-text" aria-hidden="true"></i></span>${escapeHtml(doc.filename)}</span></td>
+              <td>${escapeHtml(doc.file_type)}</td>
+              <td>${Number(doc.file_size_bytes).toLocaleString()} B</td>
+              <td><div class="document-status"><span class="status-pill ${escapeHtml(doc.status.toLowerCase())}">${escapeHtml(doc.status)}</span>${doc.error_message ? `<small>${escapeHtml(doc.error_message)}</small>` : ''}${doc.status === 'Failed' ? `<button type="button" class="retry-link" data-retry-id="${Number(doc.id)}">Retry indexing</button>` : ''}</div></td>
+              <td>${new Date(doc.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+            </tr>`).join('')}</tbody>
+        </table></div>`;
+      renderIcons();
+      table.querySelectorAll<HTMLButtonElement>('[data-retry-id]').forEach(button => {
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          try {
+            await api.retryDocument(Number(button.dataset.retryId));
+            Toast('Indexing restarted.', 'success');
+            await loadDocuments();
+          } catch {
+            button.disabled = false;
+          }
+        });
+      });
+      if (docs.some((doc: any) => doc.status === 'Uploaded' || doc.status === 'Processing')) {
+        refreshTimer = window.setTimeout(() => {
+          if (page.isConnected) loadDocuments();
+        }, 3000);
       }
-      html += `</tbody></table></div>`;
-      tableContainer.innerHTML = html;
-    } catch (e) {
-      tableContainer.innerHTML = `<div class="p-8 text-center text-red-500">Failed to load documents. Ensure backend is running.</div>`;
+    } catch {
+      table.innerHTML = '<div class="empty-feed" style="padding:45px 20px;color:#ba384f">Could not load documents. Check the backend connection.</div>';
     }
   };
 
-  // Trigger initial fetch
-  requestAnimationFrame(() => loadDocuments());
+  uploadPanel.appendChild(Dropzone({
+    onFileSelect: async file => {
+      Toast(`Uploading ${file.name}...`, 'info');
+      try {
+        await api.uploadDocument(file);
+        Toast(`${file.name} uploaded. Processing has started.`, 'success');
+        await loadDocuments();
+      } catch {
+        // The API client displays the error.
+      }
+    },
+  }));
 
-  return DashboardLayout(container);
+  requestAnimationFrame(loadDocuments);
+  return DashboardLayout(page);
 }

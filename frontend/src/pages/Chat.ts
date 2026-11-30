@@ -1,13 +1,15 @@
+﻿import { renderIcons } from '../utils/icons';
 import { DashboardLayout } from '../layouts/DashboardLayout';
-import type { ChatSession, ChatMessage } from '../services/apiClient';
-import { api } from '../services/apiClient';
+import type { ChatSession } from '../services/apiClient';
+import { api, apiBaseUrl } from '../services/apiClient';
 import { Button } from '../components/Button';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import { escapeHtml } from '../utils/escapeHtml';
 
 export function Chat(): HTMLElement {
   const container = document.createElement('div');
-  container.className = 'flex h-[calc(100vh-8rem)] gap-6';
+  container.className = 'chat-page';
 
   let currentSessionId: number | null = null;
   let sessions: ChatSession[] = [];
@@ -16,15 +18,15 @@ export function Chat(): HTMLElement {
   // SIDEBAR: Chat History
   // ==========================================
   const sidebar = document.createElement('div');
-  sidebar.className = 'w-1/3 max-w-[300px] flex flex-col gap-4';
+  sidebar.className = 'conversation-panel';
   
   const sidebarHeader = document.createElement('div');
-  sidebarHeader.className = 'flex items-center justify-between';
-  sidebarHeader.innerHTML = `<h2 class="text-xl font-bold tracking-tight">Conversations</h2>`;
+  sidebarHeader.className = 'conversation-panel-header';
+  sidebarHeader.innerHTML = '<h2>Conversations</h2>';
   
   const newChatBtn = Button({
-    text: '<i data-lucide="plus" class="mr-2 h-4 w-4"></i> New Chat',
-    variant: 'default',
+    text: '<i data-lucide="plus" class="mr-1 h-3 w-3"></i> New chat',
+    variant: 'primary',
     onClick: async () => {
       await startNewSession();
     }
@@ -33,7 +35,7 @@ export function Chat(): HTMLElement {
   sidebar.appendChild(sidebarHeader);
 
   const historyList = document.createElement('div');
-  historyList.className = 'flex-1 overflow-y-auto space-y-2 pr-2';
+  historyList.className = 'conversation-list';
   sidebar.appendChild(historyList);
   
   container.appendChild(sidebar);
@@ -42,30 +44,31 @@ export function Chat(): HTMLElement {
   // MAIN AREA: Active Chat
   // ==========================================
   const mainChatArea = document.createElement('div');
-  mainChatArea.className = 'flex-1 flex flex-col bg-[hsl(var(--background))] glass-panel rounded-xl overflow-hidden relative shadow-sm';
+  mainChatArea.className = 'chat-panel';
   
   // Header inside chat area
   const chatHeader = document.createElement('div');
-  chatHeader.className = 'border-b border-[hsl(var(--border))] p-4 bg-[hsl(var(--muted))]/30 flex items-center justify-between';
+  chatHeader.className = 'chat-panel-header';
   chatHeader.innerHTML = `
-    <div class="flex items-center gap-2">
-      <i data-lucide="message-square" class="h-5 w-5 text-[hsl(var(--primary))]"></i>
-      <h3 class="font-bold" id="active-chat-title">New Chat Session</h3>
+    <div class="flex items-center gap-3">
+      <span class="metric-icon"><i data-lucide="sparkles" aria-hidden="true"></i></span>
+      <div><h3 id="active-chat-title">New Chat Session</h3><p>Ask questions about your documents</p></div>
     </div>
+    <span class="section-caption hidden sm:inline">AI ASSISTANT</span>
   `;
   mainChatArea.appendChild(chatHeader);
 
   // Messages Container
   const messagesContainer = document.createElement('div');
-  messagesContainer.className = 'flex-1 overflow-y-auto p-6 space-y-6';
+  messagesContainer.className = 'chat-messages';
   mainChatArea.appendChild(messagesContainer);
 
   // Input Area
   const inputContainer = document.createElement('form');
-  inputContainer.className = 'p-4 bg-[hsl(var(--muted))]/30 border-t flex gap-2 items-end';
+  inputContainer.className = 'chat-composer';
   
   const input = document.createElement('textarea');
-  input.className = 'flex-1 min-h-[44px] max-h-32 p-3 rounded-md border bg-[hsl(var(--background))] text-sm placeholder:text-[hsl(var(--muted-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] resize-none';
+  input.className = 'chat-input';
   input.placeholder = 'Message the assistant...';
   input.rows = 1;
 
@@ -82,7 +85,8 @@ export function Chat(): HTMLElement {
     }
   });
 
-  const submitBtn = Button({ text: '<i data-lucide="send" class="h-4 w-4"></i>', type: 'submit' });
+  const submitBtn = Button({ text: '<i data-lucide="arrow-up" aria-hidden="true"></i>', type: 'submit', className: 'chat-send-button' });
+  submitBtn.setAttribute('aria-label', 'Send message');
   inputContainer.appendChild(input);
   inputContainer.appendChild(submitBtn);
   mainChatArea.appendChild(inputContainer);
@@ -103,21 +107,18 @@ export function Chat(): HTMLElement {
     sessions.forEach(session => {
       const item = document.createElement('div');
       const isActive = session.session_id === currentSessionId;
-      item.className = `group flex items-center justify-between p-3 rounded-lg cursor-pointer transition-colors border ${
-        isActive 
-          ? 'bg-[hsl(var(--primary))]/10 border-[hsl(var(--primary))]/30 text-[hsl(var(--primary))]' 
-          : 'bg-transparent border-transparent hover:bg-[hsl(var(--muted))]/50 text-[hsl(var(--foreground))]'
-      }`;
+      item.className = `conversation-item${isActive ? ' is-active' : ''}`;
       
       const titleSpan = document.createElement('span');
-      titleSpan.className = 'text-sm font-medium truncate pr-2';
+      titleSpan.className = 'conversation-title';
       titleSpan.textContent = session.title;
       
       const actions = document.createElement('div');
-      actions.className = 'flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity';
+      actions.className = 'conversation-actions';
       
       const delBtn = document.createElement('button');
-      delBtn.className = 'p-1.5 text-[hsl(var(--muted-foreground))] hover:text-red-500 hover:bg-red-500/10 rounded-md transition-colors';
+      delBtn.className = 'conversation-delete';
+      delBtn.setAttribute('aria-label', `Delete ${session.title}`);
       delBtn.innerHTML = `<i data-lucide="trash-2" class="h-4 w-4"></i>`;
       delBtn.onclick = async (e) => {
         e.stopPropagation();
@@ -129,7 +130,7 @@ export function Chat(): HTMLElement {
           } else {
             renderHistoryList();
           }
-          import('lucide').then(({ createIcons, icons }) => createIcons({ icons }));
+          renderIcons()
         }
       };
       
@@ -146,7 +147,7 @@ export function Chat(): HTMLElement {
       historyList.appendChild(item);
     });
     
-    import('lucide').then(({ createIcons, icons }) => createIcons({ icons }));
+    renderIcons()
   };
 
   const updateActiveChatTitle = (title: string) => {
@@ -156,17 +157,13 @@ export function Chat(): HTMLElement {
 
   const appendMessage = (sender: 'User' | 'AI', content: string = '', timestampStr?: string) => {
     const msgDiv = document.createElement('div');
-    msgDiv.className = `flex w-full ${sender === 'User' ? 'justify-end' : 'justify-start'}`;
+    msgDiv.className = `chat-message ${sender === 'User' ? 'user' : 'assistant'}`;
     
     const bubbleWrapper = document.createElement('div');
-    bubbleWrapper.className = `flex flex-col max-w-[85%] ${sender === 'User' ? 'items-end' : 'items-start'}`;
+    bubbleWrapper.className = 'chat-message-inner';
     
     const bubble = document.createElement('div');
-    bubble.className = `rounded-2xl px-5 py-4 text-sm shadow-sm w-full ${
-      sender === 'User' 
-        ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' 
-        : 'bg-[hsl(var(--muted))]/50 text-[hsl(var(--foreground))] border'
-    }`;
+    bubble.className = 'chat-bubble';
     
     const contentDiv = document.createElement('div');
     contentDiv.className = 'prose prose-sm dark:prose-invert max-w-none [&>*:first-child]:mt-0 [&>*:last-child]:mb-0';
@@ -178,7 +175,7 @@ export function Chat(): HTMLElement {
     bubbleWrapper.appendChild(bubble);
     
     const timeDiv = document.createElement('div');
-    timeDiv.className = 'text-[10px] text-[hsl(var(--muted-foreground))] mt-1.5 px-2 font-medium opacity-70';
+    timeDiv.className = 'chat-time';
     
     let timeText = '';
     if (timestampStr) {
@@ -210,7 +207,8 @@ export function Chat(): HTMLElement {
     citations.forEach(c => {
       const pill = document.createElement('span');
       pill.className = 'inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-[hsl(var(--background))] border text-[hsl(var(--muted-foreground))]';
-      pill.innerHTML = `<i data-lucide="file-text" class="mr-1.5 h-3 w-3"></i> ${c}`;
+      pill.innerHTML = '<i data-lucide="file-text" class="mr-1.5 h-3 w-3"></i> ';
+      pill.appendChild(document.createTextNode(c));
       citationContainer.appendChild(pill);
     });
     
@@ -256,7 +254,7 @@ export function Chat(): HTMLElement {
       console.error(e);
       await startNewSession(); // Fallback if API fails
     }
-    import('lucide').then((lucide) => lucide.createIcons({ icons: lucide }));
+    renderIcons()
   };
 
   // Submit Handler with SSE Streaming
@@ -282,19 +280,25 @@ export function Chat(): HTMLElement {
     const aiContentDiv = appendMessage('AI', '');
     // Immediately show loading state to bypass DOMPurify stripping data-lucide attributes
     aiContentDiv.innerHTML = `<div class="animate-pulse flex items-center gap-2 text-[hsl(var(--primary))] font-medium"><i data-lucide="loader-2" class="animate-spin h-4 w-4"></i> System is Analyzing...</div>`;
-    import('lucide').then((lucide) => lucide.createIcons({ icons: lucide }));
+    renderIcons()
     
     let aiFullContent = '';
+    let sawAnswer = false;
+    let sawError = false;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 60000);
     
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}/chat/${currentSessionId}/stream`, {
+      const response = await fetch(`${apiBaseUrl}/chat/${currentSessionId}/stream`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query })
+        body: JSON.stringify({ query }),
+        signal: controller.signal
       });
 
       if (!response.ok) throw new Error('Network response was not ok');
       const reader = response.body?.getReader();
+      if (!reader) throw new Error('The response stream is unavailable');
       const decoder = new TextDecoder('utf-8');
 
       if (reader) {
@@ -312,31 +316,44 @@ export function Chat(): HTMLElement {
               try {
                 const data = JSON.parse(line.substring(6));
                 if (data.type === 'token') {
+                  sawAnswer = true;
                   aiFullContent += data.content;
                   aiContentDiv.innerHTML = DOMPurify.sanitize(marked.parse(aiFullContent) as string);
                   messagesContainer.scrollTop = messagesContainer.scrollHeight;
                 } else if (data.type === 'status') {
-                  aiContentDiv.innerHTML = `<div class="animate-pulse flex items-center gap-2 text-[hsl(var(--primary))] font-medium"><i data-lucide="loader-2" class="animate-spin h-4 w-4"></i> ${data.content}</div>`;
-                  import('lucide').then((lucide) => lucide.createIcons({ icons: lucide }));
+                  aiContentDiv.innerHTML = `<div class="animate-pulse flex items-center gap-2 text-[hsl(var(--primary))] font-medium"><i data-lucide="loader-2" class="animate-spin h-4 w-4"></i> ${escapeHtml(data.content)}</div>`;
+                  renderIcons()
                   messagesContainer.scrollTop = messagesContainer.scrollHeight;
                 } else if (data.type === 'citations') {
                   appendCitations(aiContentDiv, data.content);
                 } else if (data.type === 'error') {
-                  aiFullContent += `<br><span class="text-red-500 font-medium">Error: ${data.content}</span>`;
-                  aiContentDiv.innerHTML = DOMPurify.sanitize(marked.parse(aiFullContent) as string);
+                  sawError = true;
+                  aiContentDiv.textContent = `Error: ${data.content}`;
+                  aiContentDiv.classList.add('text-red-500', 'font-medium');
                   messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                } else if (data.type === 'end' && !sawAnswer && !sawError) {
+                  sawError = true;
+                  aiContentDiv.textContent = 'No answer was returned. Please try again.';
                 }
               } catch(e) {}
             }
           }
         }
       }
+      if (!sawAnswer && !sawError) {
+        aiContentDiv.textContent = 'The stream ended without an answer. Please try again.';
+        aiContentDiv.classList.add('text-red-500', 'font-medium');
+      }
     } catch (err) {
-      aiContentDiv.innerHTML = '<span class="text-red-500 font-medium">Error connecting to the AI service. Ensure GEMINI_API_KEY is set in the backend.</span>';
+      aiContentDiv.textContent = controller.signal.aborted
+        ? 'The request timed out. Please try again.'
+        : 'Could not connect to the AI service. Check the backend logs.';
+      aiContentDiv.classList.add('text-red-500', 'font-medium');
     } finally {
+      window.clearTimeout(timeoutId);
       submitBtn.disabled = false;
       input.focus();
-      import('lucide').then(({ createIcons, icons }) => createIcons({ icons }));
+      renderIcons()
     }
   });
 

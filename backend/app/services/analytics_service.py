@@ -10,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 def generate_business_insights(summary_stats: str, correlation: str) -> str:
     """Uses Gemini to generate natural language business insights from Pandas stats."""
-    llm = chat_service.get_llm()
     prompt = f"""You are a senior Business Intelligence Analyst.
 Analyze the following dataset summary statistics and correlations.
 Provide 3-5 bullet points of clear, actionable business insights. Use markdown.
@@ -22,11 +21,12 @@ Correlations:
 {correlation}
 """
     try:
+        llm = chat_service.get_llm()
         response = llm.invoke([SystemMessage(content=prompt)])
         return response.content
     except Exception as e:
-        logger.error(f"Failed to generate insights: {str(e)}")
-        return "Failed to generate business insights due to AI service error."
+        logger.warning("Gemini insights unavailable: %s", e)
+        return "Gemini insights are temporarily unavailable. The statistics and charts below were computed from the dataset."
 
 def analyze_dataset(file_path: str, file_type: str) -> Dict[str, Any]:
     """

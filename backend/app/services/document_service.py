@@ -1,15 +1,32 @@
 import os
 import hashlib
+import logging
 from fastapi import UploadFile
 from sqlalchemy.orm import Session
 from app.db.models import Document
 from app.db.database import SessionLocal
 from app.core.exceptions import AppException
+from app.core.config import settings
 from app.services import rag_service
 from typing import List
 
-UPLOAD_DIR = "uploads"
+logger = logging.getLogger(__name__)
+
+UPLOAD_DIR = settings.UPLOAD_DIR
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".csv", ".xlsx"}
+
+
+def failure_reason(error: Exception) -> str:
+    message = str(error)
+    if "RESOURCE_EXHAUSTED" in message or "429" in message:
+        return "Gemini's embedding quota is temporarily exhausted. Retry in a few minutes."
+    if "API_KEY_INVALID" in message or "API key not valid" in message:
+        return "The Gemini API key is invalid. Update the backend configuration and retry."
+    if isinstance(error, AppException) and "Failed to load document" in error.message:
+        return "The file could not be read. Check its format and encoding, then retry."
+    if isinstance(error, FileNotFoundError):
+        return "The uploaded file is missing from storage."
+    return "Processing failed. Check backend logs and retry."
 
 # Ensure upload directory exists
 os.makedirs(UPLOAD_DIR, exist_ok=True)
@@ -65,6 +82,7 @@ def process_document_background(document_id: int, file_path: str, file_type: str
         doc = db.query(Document).filter(Document.id == document_id).first()
         if doc:
             doc.status = "Processing"
+            doc.error_message = None
             db.commit()
 
         # Run RAG pipeline
@@ -72,10 +90,51 @@ def process_document_background(document_id: int, file_path: str, file_type: str
 
         if doc:
             doc.status = "Ready"
+            doc.error_message = None
             db.commit()
     except Exception as e:
+        logger.exception("Document %s (%s) indexing failed", document_id, filename)
         if doc:
             doc.status = "Failed"
+            doc.error_message = failure_reason(e)
             db.commit()
+    finally:
+        db.close()
+
+
+def reindex_existing_documents() -> None:
+    """Restore searchable vectors for saved documents after an embedding model change."""
+    db = SessionLocal()
+    try:
+        store = rag_service.get_vector_store()
+        documents = db.query(Document).filter(Document.status.in_(["Ready", "Failed", "Processing"])).all()
+        for doc in documents:
+            existing = store.get(where={"document_id": doc.id}, include=[])["ids"]
+            if existing and doc.status == "Ready":
+                continue
+            if existing:
+                store.delete(ids=existing)
+            if not os.path.isfile(doc.file_path):
+                logger.error("Cannot reindex document %s: uploaded file is missing", doc.id)
+                doc.status = "Failed"
+                doc.error_message = "The uploaded file is missing from storage."
+                db.commit()
+                continue
+            doc.status = "Processing"
+            doc.error_message = None
+            db.commit()
+            try:
+                rag_service.ingest_document(doc.file_path, doc.file_type, doc.id, doc.filename)
+            except Exception as exc:
+                logger.exception("Could not reindex document %s", doc.id)
+                doc.status = "Failed"
+                doc.error_message = failure_reason(exc)
+            else:
+                doc.status = "Ready"
+                doc.error_message = None
+                logger.info("Reindexed document %s", doc.id)
+            db.commit()
+    except Exception:
+        logger.exception("Document reindexing could not start")
     finally:
         db.close()

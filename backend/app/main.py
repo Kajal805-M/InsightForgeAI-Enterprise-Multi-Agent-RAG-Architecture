@@ -1,5 +1,9 @@
 import logging
 import os
+import threading
+import time
+import uuid
+from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -8,7 +12,8 @@ from app.core.config import settings
 from app.core.logging import setup_logging
 from app.core.exceptions import AppException, app_exception_handler
 from app.api.v1.router import api_router
-from app.db.database import engine, Base
+from app.db.database import ensure_schema
+from app.services.document_service import reindex_existing_documents
 
 # Initialize structured logging globally
 setup_logging()
@@ -19,6 +24,7 @@ def create_app() -> FastAPI:
     Application factory to instantiate and configure the FastAPI app.
     Sets up CORS middleware, exception handlers, and API routing.
     """
+    ensure_schema()
     app_instance = FastAPI(
         title=settings.PROJECT_NAME,
         openapi_url=f"{settings.API_V1_STR}/openapi.json",
@@ -27,6 +33,22 @@ def create_app() -> FastAPI:
         docs_url="/docs",
         redoc_url="/redoc"
     )
+
+    @app_instance.middleware("http")
+    async def log_api_requests(request: Request, call_next):
+        request_id = uuid.uuid4().hex[:12]
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            logger.exception("request_failed id=%s method=%s path=%s", request_id, request.method, request.url.path)
+            raise
+        response.headers["X-Request-ID"] = request_id
+        if request.url.path.startswith(settings.API_V1_STR) and "/health" not in request.url.path:
+            logger.info("request id=%s method=%s path=%s status=%s duration_ms=%.1f",
+                        request_id, request.method, request.url.path, response.status_code,
+                        (time.perf_counter() - started) * 1000)
+        return response
 
     # Configure CORS Middleware for frontend access (Allow all origins for easy deployment)
     app_instance.add_middleware(
@@ -56,6 +78,9 @@ def create_app() -> FastAPI:
             if full_path.startswith("api/"):
                 return {"detail": "Not Found"}
             index_file = os.path.join(frontend_dist, "index.html")
+            requested = (Path(frontend_dist) / full_path).resolve()
+            if requested.is_relative_to(Path(frontend_dist).resolve()) and requested.is_file():
+                return FileResponse(requested)
             if os.path.exists(index_file):
                 return FileResponse(index_file)
             return {"detail": "Frontend build not found"}
@@ -73,4 +98,5 @@ async def startup_event() -> None:
     """
     logger.info(f"Starting up {settings.PROJECT_NAME} backend...")
     logger.info("Initializing database tables...")
-    Base.metadata.create_all(bind=engine)
+    if settings.GEMINI_API_KEY:
+        threading.Thread(target=reindex_existing_documents, daemon=True).start()

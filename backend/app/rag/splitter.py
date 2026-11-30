@@ -8,10 +8,11 @@ def split_documents(documents: List[Document], metadata: dict) -> List[Document]
     Implements Contextual Chunking by injecting comprehensive metadata into every chunk
     for robust citation support and metadata filtering.
     """
-    # 1000 characters chunk with 200 character overlap preserves context boundaries well
+    is_table = metadata.get("file_type", "").upper() in {"CSV", "XLSX"}
+    # Table loaders already group whole rows; keep those groups intact.
     splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=200,
+        chunk_size=4000 if is_table else 1000,
+        chunk_overlap=0 if is_table else 200,
         length_function=len,
         is_separator_regex=False,
     )

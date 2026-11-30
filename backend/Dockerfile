@@ -17,7 +17,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Ensure storage directories exist
-RUN mkdir -p uploads/reports chroma_db
+RUN mkdir -p /app/data
 
 # Expose FastAPI port
 EXPOSE 8000
